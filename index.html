@@ -3031,9 +3031,9 @@
       const f=e=>{e.preventDefault();e.stopPropagation();if(id==='win-panel'){p.classList.remove('open');}else closeAll();};b.addEventListener('click',f);b.addEventListener('touchend',f,{passive:false});p.insertBefore(b,p.firstChild);});}
   add();setInterval(add,1500);
   // en móvil/tablet, el «Plano original» se pliega solo cuando abres un objeto para que no lo tape
-  setInterval(()=>{try{if(!document.body.classList.contains('mob')&&!touch)return;const gp=document.getElementById('gp-box');if(!gp)return;const open=IDS.some(id=>{const p=document.getElementById(id);return p&&getComputedStyle(p).display!=='none'&&p.getBoundingClientRect().height>40;});
-      if(open&&!gp.classList.contains('gp-min')&&!gp.dataset.autoMin){const b=gp.querySelector('[data-mm="min"]');if(b){b.click();gp.dataset.autoMin=1;}}
-      if(!open&&gp.dataset.autoMin){delete gp.dataset.autoMin;if(gp.classList.contains('gp-min')){const b=gp.querySelector('[data-mm="min"]');if(b)b.click();}}}catch(e){}},500);
+  setInterval(()=>{try{if(!document.body.classList.contains('mob')&&!touch)return;const gp=document.getElementById('gp-box');if(!gp)return;const open=IDS.concat(['cv-pan','rv-pan','mb-sheet','ck-ov','op-fi','ob-sh','dc-ov','layers-panel','wifi-panel','mant-panel','report-panel','cctv-panel','room-stats-panel']).some(id=>{const p=document.getElementById(id);if(!p)return false;const c=getComputedStyle(p);return c.display!=='none'&&c.visibility!=='hidden'&&p.getBoundingClientRect().height>40;});
+      if(open&&!gp.dataset.autoHide){gp.dataset.autoHide=gp.style.visibility||'v';gp.style.visibility='hidden';}
+      if(!open&&gp.dataset.autoHide){gp.style.visibility=gp.dataset.autoHide==='v'?'':gp.dataset.autoHide;delete gp.dataset.autoHide;}}catch(e){}},500);
   // detectar pantalla táctil
   let touch=false;addEventListener('pointerdown',e=>{touch=e.pointerType==='touch'||e.pointerType==='pen';document.body.classList.toggle('touch',touch);},true);
   // tocar con el dedo: si no se acierta exactamente, se coge el objeto más cercano al dedo (hasta ~40 px)
@@ -3042,6 +3042,30 @@
         const sx=R.left+(v.x+1)/2*R.width,sy=R.top+(1-v.y)/2*R.height,d=Math.hypot(sx-x,sy-y);if(d<bd){let m=null;G.traverse(o=>{if(!m&&o.isMesh&&o.visible)m=o;});if(m){bd=d;best={object:m,distance:cam.position.distanceTo(bb.getCenter(new THREE.Vector3())),point:bb.getCenter(new THREE.Vector3())};}}});
       return best;}catch(e){return r;}};}
 })();
+// ── cualquier ventana o panel grande sin forma de cerrarse recibe una ✕ (sobre todo en móvil/tablet) ──
+(function(){
+  const SKIP=/^(dn-layer|op-pins|wm-pins|nt-layer|photos-layer|dim-svg|drop-ov|perim-dialog|mb-tool|mb-bar|bottom-nav|labels|lbl|tour)/;
+  const hasClose=e=>{const R=e.getBoundingClientRect();return [...e.querySelectorAll('button,[role=button],span,div,a')].some(b=>{if(!b.offsetParent)return false;const t=(b.textContent||'').trim();if(t.length>14)return false;const own=b.children.length===0||b.tagName==='BUTTON';
+    const br=b.getBoundingClientRect();if(br.width<8||br.height<8)return false;const nearTop=br.top<R.top+90,nearBot=br.bottom>R.bottom-120;if(/^(✕|×|x|X|✖|❌)$/.test(t)&&!nearTop)return false;if(!/^(✕|×|x|X|✖|❌)$/.test(t)&&!nearTop&&!nearBot)return false;
+    return own&&(/^(✕|×|x|X|✖|❌)$/.test(t)||/^(✕|×)\s|^Cerrar|^Cancelar|^Volver|^Hecho|^Listo/i.test(t)||/close|cerrar/i.test((b.getAttribute('aria-label')||'')+(b.title||'')));});};
+  function closeEl(e){try{e.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));const i=e.querySelector('input');if(i)i.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));}catch(_){}
+    setTimeout(()=>{if(e.isConnected&&getComputedStyle(e).display!=='none'){if(e.classList.contains('show')||e.classList.contains('open'))e.classList.remove('show','open');if(getComputedStyle(e).display!=='none')e.style.display='none';}},120);}
+  function scan(){const vw=innerWidth,vh=innerHeight;document.querySelectorAll('body > *, body > * > *').forEach(e=>{if(e.dataset.pxDone||e.classList.contains('px-close'))return;const id=(e.id||'')+' '+(e.className||'');if(SKIP.test(e.id||''))return;
+      const cs=getComputedStyle(e);if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<.1||cs.pointerEvents==='none')return;const r=e.getBoundingClientRect();if(r.width<200||r.width*r.height<vw*vh*.18)return;
+      if(e.querySelector('canvas')&&r.width*r.height>vw*vh*.9&&!e.querySelector('input,button'))return;
+      if(hasClose(e))return;e.dataset.pxDone=1;const b=document.createElement('button');b.className='px-close px-gen';b.type='button';b.textContent='✕';b.title='Cerrar';b.style.position='fixed';
+      const place=()=>{const rr=e.getBoundingClientRect();b.style.top=Math.max(6,rr.top+6)+'px';b.style.left=Math.min(vw-50,rr.right-50)+'px';b.style.right='auto';};place();
+      const f=ev=>{ev.preventDefault();ev.stopPropagation();closeEl(e);b.remove();delete e.dataset.pxDone;};b.addEventListener('click',f);b.addEventListener('touchend',f,{passive:false});b.style.zIndex=String((+cs.zIndex||1000)+1);document.body.appendChild(b);
+      const iv=setInterval(()=>{if(!e.isConnected||getComputedStyle(e).display==='none'||getComputedStyle(e).visibility==='hidden'){b.remove();delete e.dataset.pxDone;clearInterval(iv);}else place();},400);});}
+  setInterval(scan,700);
+  // en el móvil, que ninguna ventana se salga por los lados
+  const st=document.createElement('style');st.textContent='body.mob [id$="-ov"] > div,body.mob .modal,body.mob .dlg{max-width:calc(100vw - 16px)!important;box-sizing:border-box}';document.head.appendChild(st);
+})();
+
+// en móvil/tablet: todas las ✕ pequeñas se hacen grandes para el dedo
+(function(){setInterval(()=>{try{if(!document.body.classList.contains('mob')&&!document.body.classList.contains('touch'))return;
+  document.querySelectorAll('button,span,a,div').forEach(b=>{if(b.dataset.bigX||!b.offsetParent)return;const t=(b.textContent||'').trim();if(!/^(✕|×|✖)$/.test(t)||b.children.length)return;const r=b.getBoundingClientRect();if(r.width>=38&&r.height>=38){b.dataset.bigX=1;return;}
+    b.dataset.bigX=1;Object.assign(b.style,{minWidth:'40px',minHeight:'40px',fontSize:'20px',lineHeight:'38px',display:'inline-flex',alignItems:'center',justifyContent:'center',borderRadius:'50%'});});}catch(e){}},800);})();
 </script>
 </body>
 </html>
